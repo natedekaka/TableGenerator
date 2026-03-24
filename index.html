@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Table Generator - natedekaka</title>
+    <style>
+        * { box-sizing: border-box; font-family: Arial, sans-serif; }
+        body { max-width: 900px; margin: 0 auto; padding: 20px; background: #f5f5f5; }
+        h1 { text-align: center; color: #333; }
+        .card { background: white; padding: 20px; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
+        .controls { display: flex; gap: 10px; margin-bottom: 15px; flex-wrap: wrap; align-items: center; }
+        .controls label { display: flex; align-items: center; gap: 5px; }
+        input[type="number"], input[type="color"] { padding: 8px; border: 1px solid #ddd; border-radius: 4px; }
+        input[type="color"] { width: 50px; height: 35px; padding: 2px; cursor: pointer; }
+        button { padding: 10px 15px; border: 1px solid #ddd; border-radius: 6px; cursor: pointer; font-size: 14px; background: #4CAF50; color: white; border: none; }
+        button:hover { background: #45a049; }
+        button.secondary { background: #2196F3; }
+        button.danger { background: #f44336; }
+        .grid { display: grid; gap: 10px; margin-bottom: 15px; }
+        .preview { overflow-x: auto; margin: 20px 0; padding: 15px; border: 1px solid #ddd; border-radius: 6px; }
+        .preview table { width: 100%; border-collapse: collapse; }
+        .preview th, .preview td { border: 1px solid #ddd; padding: 10px; text-align: left; }
+        textarea { width: 100%; height: 150px; padding: 15px; border: 1px solid #ddd; border-radius: 6px; font-family: monospace; font-size: 13px; resize: vertical; }
+        .tabs { display: flex; gap: 10px; margin-bottom: 15px; }
+        .tab { padding: 10px 20px; background: #eee; border-radius: 6px; cursor: pointer; }
+        .tab.active { background: #2196F3; color: white; }
+        .tab-content { display: none; }
+        .tab-content.active { display: block; }
+        footer { text-align: center; margin-top: 20px; color: #888; font-size: 12px; }
+    </style>
+</head>
+<body>
+    <h1>📊 Table Generator</h1>
+    <div class="card">
+        <div class="controls">
+            <label>Baris: <input type="number" id="rows" value="3" min="1" max="20"></label>
+            <label>Kolom: <input type="number" id="cols" value="3" min="1" max="10"></label>
+            <button onclick="generateGrid()">Buat Tabel</button>
+        </div>
+
+        <div class="grid" id="inputGrid"></div>
+
+        <div class="controls">
+            <label>Warna Header: <input type="color" id="headerBg" value="#4CAF50"></label>
+            <label>Warna Text Header: <input type="color" id="headerColor" value="#ffffff"></label>
+            <label>Warna Border: <input type="color" id="borderColor" value="#dddddd"></label>
+            <label>Radius: <input type="number" id="borderRadius" value="8" min="0" max="20"></label>
+            <button class="secondary" onclick="updatePreview()">Update Preview</button>
+        </div>
+
+        <div class="tabs">
+            <div class="tab active" onclick="switchTab('preview')">Preview</div>
+            <div class="tab" onclick="switchTab('html')">HTML Code</div>
+        </div>
+
+        <div id="previewTab" class="tab-content active">
+            <div class="preview" id="tablePreview"></div>
+        </div>
+
+        <div id="htmlTab" class="tab-content">
+            <div class="controls">
+                <button class="secondary" onclick="copyHTML()">Copy HTML</button>
+                <button class="danger" onclick="copyFull()">Copy Full (dengan CSS)</button>
+            </div>
+            <textarea id="htmlOutput" readonly></textarea>
+        </div>
+    </div>
+
+    <footer>Made by natedekaka</footer>
+
+    <script>
+        const inputGrid = document.getElementById('inputGrid');
+        const tablePreview = document.getElementById('tablePreview');
+        const htmlOutput = document.getElementById('htmlOutput');
+        
+        const rowsInput = document.getElementById('rows');
+        const colsInput = document.getElementById('cols');
+        const headerBg = document.getElementById('headerBg');
+        const headerColor = document.getElementById('headerColor');
+        const borderColor = document.getElementById('borderColor');
+        const borderRadius = document.getElementById('borderRadius');
+
+        function generateGrid() {
+            const rows = parseInt(rowsInput.value);
+            const cols = parseInt(colsInput.value);
+            
+            inputGrid.style.gridTemplateColumns = `repeat(${cols}, 1fr)`;
+            inputGrid.innerHTML = '';
+            
+            for (let i = 0; i < rows * cols; i++) {
+                const input = document.createElement('input');
+                input.type = 'text';
+                input.placeholder = `Cell ${Math.floor(i/cols) + 1},${(i%cols) + 1}`;
+                input.dataset.row = Math.floor(i/cols);
+                input.dataset.col = i % cols;
+                inputGrid.appendChild(input);
+            }
+            
+            for (let i = 0; i < cols; i++) {
+                inputGrid.children[i].value = `Header ${i+1}`;
+                inputGrid.children[i].style.fontWeight = 'bold';
+            }
+            
+            updatePreview();
+        }
+
+        function switchTab(tab) {
+            document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+            document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+            if (tab === 'preview') {
+                document.querySelector('.tab:first-child').classList.add('active');
+                document.getElementById('previewTab').classList.add('active');
+            } else {
+                document.querySelector('.tab:last-child').classList.add('active');
+                document.getElementById('htmlTab').classList.add('active');
+            }
+        }
+
+        function updatePreview() {
+            const rows = parseInt(rowsInput.value);
+            const cols = parseInt(colsInput.value);
+            const inputs = inputGrid.querySelectorAll('input');
+            
+            let tableHtml = '<table><thead><tr>';
+            for (let i = 0; i < cols; i++) {
+                tableHtml += `<th>${escapeHtml(inputs[i].value)}</th>`;
+            }
+            tableHtml += '</tr></thead><tbody>';
+            
+            for (let r = 1; r < rows; r++) {
+                tableHtml += '<tr>';
+                for (let c = 0; c < cols; c++) {
+                    const idx = r * cols + c;
+                    tableHtml += `<td>${escapeHtml(inputs[idx]?.value || '')}</td>`;
+                }
+                tableHtml += '</tr>';
+            }
+            tableHtml += '</tbody></table>';
+            
+            const styles = `
+                table { width: 100%; border-collapse: collapse; }
+                th, td { border: 1px solid ${borderColor.value}; padding: 12px; text-align: left; }
+                th { background: ${headerBg.value}; color: ${headerColor.value}; font-weight: bold; }
+                table { border-radius: ${borderRadius.value}px; overflow: hidden; }
+            `;
+            
+            tablePreview.innerHTML = `<style>${styles}</style>${tableHtml}`;
+            
+            const fullHtml = `<style>${styles}</style>${tableHtml}`;
+            htmlOutput.value = fullHtml;
+        }
+
+        function escapeHtml(text) {
+            return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+        }
+
+        function copyHTML() {
+            htmlOutput.select();
+            document.execCommand('copy');
+            alert('HTML copied!');
+        }
+
+        function copyFull() {
+            const full = `<style>
+.table-nate { width: 100%; border-collapse: collapse; }
+.table-nate th, .table-nate td { border: 1px solid ${borderColor.value}; padding: 12px; text-align: left; }
+.table-nate th { background: ${headerBg.value}; color: ${headerColor.value}; font-weight: bold; }
+.table-nate { border-radius: ${borderRadius.value}px; overflow: hidden; }
+</style>
+${tablePreview.innerHTML}`;
+            navigator.clipboard.writeText(full);
+            alert('Full HTML with CSS copied!');
+        }
+
+        generateGrid();
+    </script>
+</body>
+</html>
